@@ -1,0 +1,100 @@
+{
+  "project_name": "TN OneBus AI – Unified Intelligent Bus Mobility & Passenger Safety Platform",
+  "app_type": "hybrid_fullstack",
+  "design_archetype": "SWISS_HIGH_CONTRAST_GOVT_FUSION",
+  "theme_strategy": {
+    "default_mode": "light",
+    "toggle_enabled": true,
+    "description": "High-trust civic mobility platform pairing Tamil Nadu official state navy and vibrant gold/saffron safety triggers with ultra-crisp outdoor readability, high contrast WCAG 2.2 AA compliance, and dark command center themes for operators."
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Outfit, sans-serif",
+      "body": "Plus Jakarta Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace",
+      "tamil": "Noto Sans Tamil, sans-serif"
+    },
+    "font_imports": [
+      "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    ],
+    "scale": {
+      "hero_title": "text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight",
+      "section_heading": "text-2xl sm:text-3xl font-bold tracking-tight",
+      "card_title": "text-lg sm:text-xl font-semibold",
+      "body_text": "text-sm sm:text-base leading-relaxed",
+      "caption": "text-xs font-medium uppercase tracking-wider text-muted-foreground",
+      "tamil_body": "font-tamil leading-loose text-sm sm:text-base"
+    },
+    "rules": [
+      "DO NOT use Inter or standard Roboto for headings.",
+      "Always set lang='ta' attribute when rendering Tamil script nodes with line-height interceptor leading-relaxed.",
+      "Headlines > 32px must use tracking-tight.",
+      "Every status badge must pair explicit text labels in EN/TA with unambiguous visual icons."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "primary": "#0F172A",
+      "primary_hover": "#1E293B",
+      "primary_foreground": "#FFFFFF",
+      "accent_gold": "#D97706",
+      "accent_saffron": "#EA580C",
+      "safety_emerald": "#059669",
+      "safety_bg": "#ECFDF5",
+      "sos_crimson": "#DC2626",
+      "sos_bg": "#FEF2F2",
+      "tn_blue": "#1E40AF",
+      "tn_blue_light": "#EFF6FF",
+      "background_light": "#F8FAFC",
+      "card_light": "#FFFFFF",
+      "border_light": "#E2E8F0",
+      "background_dark": "#0B0F17",
+      "card_dark": "#151C2C",
+      "border_dark": "#1E293B"
+    },
+    "contrast_rules": [
+      "Minimum 4.5:1 contrast for regular text, 3:1 for large text & interactive borders.",
+      "Never rely on color alone for status: Approved must have checkmark + green border + explicit text.",
+      "Explicitly set text color on hover states (e.g. hover:bg-slate-900 hover:text-white)."
+    ]
+  },
+  "layout_and_spacing": {
+    "philosophy": "Mobile-first passenger app with adaptive high-density operator dashboards. Generous padding in card containers to prevent text collision.",
+    "spacing_scale": "p-3, p-4, p-6, p-8, p-12",
+    "mobile_container": "max-w-md mx-auto min-h-screen bg-background text-foreground pb-24 shadow-2xl relative border-x border-border/50",
+    "dashboard_container": "w-full min-h-screen bg-background p-4 md:p-8",
+    "bento_grid": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6",
+    "rules": [
+      "Grid children must be direct children. Avoid breaking grid geometry with unclassed wrappers.",
+      "Mobile images max height constraint: max-h-[70vh].",
+      "Sticky headers and bottom nav bar must have explicit backdrop-blur and border (never 100% transparent)."
+    ]
+  },
+  "navigation_system": {
+    "desktop_header": "Visible brand mark + language switcher (EN/தமிழ்) + quick tab access + SOS trigger + user profile",
+    "mobile_bottom_bar": "Fixed bottom persistent nav with 5 touch-optimized tabs (44px min height): Home | Trips | Track | Ask AI | Safety Mode",
+    "journey_mode_sticky": "Top persistent alert pill during active journey with Live GPS progress, SOS, Safe Share, and Instant AI Voice assistant"
+  },
+  "component_strategy": {
+    "bus_search": "Origin/Destination swappable inputs, Date picker with TN festival tags, Quick filter chips (SETC, Private, AC Sleeper, Women-Friendly, Electric).",
+    "seat_map": "Interactive 2D multi-deck bus seat layout (Upper/Lower berth, Sleeper/Seater, Women-Reserved pink highlight, Driver seat, Exit door, Accessible seat).",
+    "seat_hold": "Real-time countdown timer badge with automatic release modal.",
+    "ticket_view": "Digital Boarding Pass with dynamic QR code, PNR, Live Bus GPS shortcut, Offline PDF export, WhatsApp Share.",
+    "live_tracking": "Interactive self-contained SVG canvas map showing route polyline, live bus marker, stops along route, speed, predictive ETA, boarding point navigation walking directions.",
+    "ask_onebus_ai": "Persistent floating sheet/drawer assistant. Supports English, Tamil (தமிழ்), and Tanglish. Offers Journey Reliability Score, Smart Seat Advisor, Disruption Recovery.",
+    "women_safety": "Safe Journey Mode toggle, Time-limited encrypted trip link generator, Trusted Contacts management, One-tap SOS call & Silent Alert button with vibration trigger, Safety Operations Command Log.",
+    "admin_operator_dashboards": "High-density metric grid (Fleet Live Count, On-Time Rating, Safety Incidents, Occupancy Rate), Route heatmap, Real-time telemetry feed."
+  },
+  "image_urls": {
+    "highway_hero": "https://images.unsplash.com/photo-1709625215434-4de54b5f532a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHxfdGFtaWwlMjBuYWR1JTIwYnVzJTIwdHJhbnNwb3J0JTIwaW5kaWElMjBoaWdod2F5fGVufDB8fHx8MTc5MTIyODY3Mnww&ixlib=rb-4.1.0&q=85",
+    "bus_interior": "https://images.unsplash.com/photo-1494515843206-f3117d3f51b7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHw0fHxtb2Rlcm4lMjBlbGVjdHJpYyUyMGJ1cyUyMHBhc3NlbmdlciUyMGludGVyaW9yJTIwdHJhY2tpbmd8ZW58MHx8fHwxNzkxMjI4NjcyfDA&ixlib=rb-4.1.0&q=85",
+    "passenger_seats": "https://images.unsplash.com/photo-1544190312-44b545e98ef0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBlbGVjdHJpYyUyMGJ1cyUyMHBhc3NlbmdlciUyMGludGVyaW9yJTIwdHJhY2tpbmd8ZW58MHx8fHwxNzkxMjI4NjcyfDA&ixlib=rb-4.1.0&q=85"
+  },
+  "instructions_to_main_agent": [
+    "Ensure all interactive buttons, inputs, tabs, cards, and text badges contain kebab-case `data-testid` attributes (e.g. data-testid='search-buses-btn', data-testid='sos-emergency-trigger', data-testid='seat-hold-timer').",
+    "Integrate sonner for all toasts (seat reservation success, SOS alert fired, payment recovery triggered).",
+    "Implement bilingual support (English & Tamil text toggle) seamlessly across all screens.",
+    "Include Demo Mode toggle to instantly populate mock trips, active SOS triggers, and live GPS movement for testing.",
+    "Make sure header overlay backgrounds use backdrop-blur and semi-solid backgrounds (never fully transparent)."
+  ]
+}

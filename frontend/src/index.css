@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 222 47% 11%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 40%;
+    --accent: 32 95% 44%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
+    --ring: 222 47% 11%;
+    --chart-1: 222 47% 25%;
+    --chart-2: 32 95% 44%;
+    --chart-3: 160 84% 30%;
+    --chart-4: 221 83% 45%;
+    --chart-5: 24 90% 48%;
+    --radius: 0.75rem;
+}
+
+.dark {
+    --background: 222 42% 7%;
+    --foreground: 210 40% 98%;
+    --card: 222 36% 12%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 36% 12%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 222 30% 18%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 222 30% 18%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 32 95% 50%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 222 30% 20%;
+    --input: 222 30% 20%;
+    --ring: 210 40% 80%;
+}
+
+* { border-color: hsl(var(--border)); }
+
+body {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-heading { font-family: 'Outfit', sans-serif; }
+[lang='ta'], .font-tamil { font-family: 'Noto Sans Tamil', sans-serif; line-height: 1.7; }
+
+::selection { background: #D97706; color: #fff; }
+
+.app-gradient {
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 55%, #1E40AF 120%);
+}
+
+.glass {
+    background: rgba(255,255,255,0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+.dark .glass { background: rgba(21,28,44,0.85); }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px);} to { opacity:1; transform: translateY(0);} }
+.fade-up { animation: fadeUp 0.4s ease both; }
+
+@keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.5);} 70% { box-shadow: 0 0 0 14px rgba(220,38,38,0);} 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0);} }
+.sos-pulse { animation: pulseRing 1.6s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .fade-up, .sos-pulse { animation: none; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
