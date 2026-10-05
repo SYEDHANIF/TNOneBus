@@ -46,8 +46,8 @@ export default function Home() {
       <div className="px-4 pt-4 pb-6">
         {/* Hero search */}
         <div className="rounded-2xl app-gradient p-5 text-white shadow-lg">
-          <p className="text-xs text-white/70 font-medium uppercase tracking-wide">Namma TN Bus · {user?.name?.split(" ")[0]}</p>
-          <h2 className="font-heading font-extrabold text-2xl mt-1">Where to today?</h2>
+          <p className="text-xs text-white/70 font-medium uppercase tracking-wide">{t("namma")} · {user?.name?.split(" ")[0]}</p>
+          <h2 className="font-heading font-extrabold text-2xl mt-1">{t("whereToToday")}</h2>
 
           <div className="mt-4 bg-white rounded-2xl p-3 text-foreground relative">
             <CityField icon={MapPin} label={t("from")} value={origin} onChange={setOrigin} testid="from-input" />
@@ -78,7 +78,7 @@ export default function Home() {
 
         {/* Quick corridors */}
         <div className="mt-5">
-          <p className="font-heading font-bold text-sm mb-2">Popular routes</p>
+          <p className="font-heading font-bold text-sm mb-2">{t("popularRoutes")}</p>
           <div className="space-y-2">
             {(corridors || []).slice(0, 6).map((r) => (
               <button key={r.id} onClick={() => nav(`/search?origin=${r.origin}&destination=${r.destination}`)}

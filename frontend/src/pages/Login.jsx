@@ -21,10 +21,13 @@ export default function Login() {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      if (mode === "login") await login(form.email, form.password);
-      else await register(form);
+      const u = mode === "login" ? await login(form.email, form.password) : await register(form);
       toast.success("Welcome to TN OneBus AI");
-      nav("/");
+      const roles = u?.roles || [];
+      const dest = roles.includes("admin") ? "/admin"
+        : roles.includes("operator") ? "/operator"
+        : roles.includes("safety_officer") ? "/safety-console" : "/";
+      nav(dest);
     } catch (ex) {
       const er = apiError(ex); setErr(er.message); toast.error(er.message);
     } finally { setBusy(false); }

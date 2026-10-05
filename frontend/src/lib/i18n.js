@@ -22,6 +22,7 @@ const DICT = {
     smartSeat: "Smart Seat Advisor", government: "Government", private: "Private (Demo)",
     demoMode: "Demo Mode", commandCenter: "Command Center", operatorPortal: "Operator Portal",
     safetyConsole: "Safety Console", loading: "Loading…", retry: "Retry", confirm: "Confirm",
+    whereToToday: "Where to today?", popularRoutes: "Popular routes", namma: "Namma TN Bus",
   },
   ta: {
     appName: "டிஎன் ஒன்பஸ் AI", tagline: "ஒரே தேடல். ஒரே டிக்கெட். ஒரே பாதுகாப்பு பயணம். ஒரே AI உதவியாளர்.",
@@ -44,6 +45,7 @@ const DICT = {
     smartSeat: "ஸ்மார்ட் இருக்கை ஆலோசகர்", government: "அரசு", private: "தனியார் (டெமோ)",
     demoMode: "டெமோ முறை", commandCenter: "கட்டளை மையம்", operatorPortal: "ஆபரேட்டர் போர்டல்",
     safetyConsole: "பாதுகாப்பு கன்சோல்", loading: "ஏற்றுகிறது…", retry: "மீண்டும்", confirm: "உறுதி",
+    whereToToday: "இன்று எங்கே செல்ல?", popularRoutes: "பிரபல வழிகள்", namma: "நம்ம டிஎன் பஸ்",
   },
 };
 

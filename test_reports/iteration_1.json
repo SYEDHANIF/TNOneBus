@@ -1,0 +1,76 @@
+{
+  "summary": "Iteration 1 full backend + frontend test pass for TN OneBus AI. Backend: 45/45 pytest cases pass (auth, search+filters+sort, trip/seats, seat-hold lifecycle incl. SEAT_UNAVAILABLE, payment success/fail/pending + idempotency, payment recovery with action=recovered_booking and steps, bookings, cancellation + refund advance, tracking/ETA incl. GPS_OFFLINE reason, AI chat & AI search Tanglish, trusted contacts CRUD, Safe Journey, trip-sharing public access + revoke 410, SOS, anomaly review vs advisory, Safety Console RBAC, Operator portal, Admin Command Center KPIs incl. all required fields, RBAC 403 for non-admin). Frontend: happy-path booking works but has a CRITICAL UI overlap bug on TripDetails sticky footer that intercepts real-user clicks on the right side of the Continue / Hold & Pay buttons.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "TripDetails sticky footer (to-passengers-btn / hold-seats-btn)",
+        "issue": "Sticky footer `<div className='fixed bottom-16 ... glass'>` has no z-index while bottom nav has z-40, AND the computed button bounding box (y=829-873, viewport=390x844) overlaps the nav-safety icon box (x=313-391, y=785-844). Real user taps on the right half of 'Continue' or 'Hold & Pay' land on the Safety nav icon → page navigates to /safety and the booking flow is broken. Also the button extends ~29px below viewport (829-873 vs h=844). Playwright `click(force=True)` on this element also lands on Safety nav; only a programmatic el.click() works. This blocks the manual booking happy-path end-to-end.",
+        "selector": "[data-testid='to-passengers-btn'], [data-testid='hold-seats-btn']",
+        "priority": "CRITICAL"
+      },
+      {
+        "component": "Login redirect per role",
+        "issue": "Admin/Operator/Safety officer logins all land on the passenger Home '/' instead of their portals (/admin, /operator, /safety-console). The bottom nav still shows the passenger tabs (Home/Trips/Track/Ask AI/Safety) with no visible link to the role portal. Only the header subtitle changes ('PLATFORM' / 'SETC' / 'SAFETY'). Backend RBAC itself works (verified).",
+        "selector": "navigation after /auth/login",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Language toggle",
+        "issue": "Clicking [data-testid='lang-toggle'] on Home did not visibly swap the on-screen text to Tamil in the screenshot (header subtitle & 'Where to today?' remained English). Needs verification whether i18n keys are wired on Home.",
+        "selector": "[data-testid='lang-toggle']",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Booking happy-path (seat → passenger details → hold & pay → ticket)",
+        "issue": "Blocked for real users by the sticky-footer z-index/overlap bug above; backend side is proven working (pending→recovery→ticket chain reaches /ticket/<id> with QR when buttons are clicked via JS).",
+        "affected_selectors": ["[data-testid='to-passengers-btn']", "[data-testid='hold-seats-btn']"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "TripDetails / Checkout",
+        "issues": [
+          "Sticky action footer (`.fixed bottom-16`) visually touches / overlaps bottom nav (`.fixed bottom-0 z-40`). Needs higher z-index than nav OR increased bottom offset, plus removal of button vertical overflow.",
+          "Sticky footer uses `.glass` with no z-index — nav's z-40 wins stacking order."
+        ]
+      },
+      {
+        "screen": "Privileged users (admin/operator/safety)",
+        "issues": [
+          "No role-based landing route — all roles share passenger Home.",
+          "Bottom nav does not switch to role-specific tabs."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix sticky footer stacking: on TripDetails.jsx line 127 add `z-50` (or move bottom offset above nav height) and ensure button vertical bounding box stays inside viewport. E.g. change `fixed bottom-16 ...` to `fixed bottom-16 z-50 ...` AND verify no parent transform/filter is breaking `fixed` positioning (box y=829 instead of ≈712 suggests a transformed ancestor making `fixed` behave like `absolute`). The same stacking fix likely helps Checkout's pay-now-btn too.",
+    "After login, read `user.roles` and redirect: admin → /admin, operator → /operator, safety_officer → /safety-console; also render a role-appropriate bottom nav in AppShell.",
+    "Verify language toggle actually propagates to Home strings; audit `t()` usage on Home.jsx."
+  ],
+  "critical_code_review_comments": [
+    "TripDetails.jsx sticky footer has no z-index while AppShell bottom nav has `z-40` → predictable overlap bug.",
+    "AuthContext/Login does not do role-based navigation after login; privileged users get stuck on passenger Home.",
+    "routes_booking.py `/trips/{trip_id}/score` is defined AFTER `/trips/{trip_id}` — fine for distinct paths, but ensure no shadowing when path collides with param.",
+    "Payment response schema returns {payment, booking, idempotent_replay} but request spec in docs/tests expected top-level `booking_id` — align docs with returned shape or add convenience `booking_id`.",
+    "`/safety/anomaly` threshold uses `settings['geofence_meters'] * 3` for route_deviation — ensure settings is always seeded; otherwise None math raises."
+  ],
+  "updated_files": [
+    "/app/backend/tests/__init__.py",
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100% (45/45)", "frontend": "~70% (search, trip view, seat pick, admin/operator/safety API login OK; manual booking submit buttons blocked by overlap; role-landing redirect missing)"},
+  "test_credentials": "Passenger: demo@onebus.tn.gov.in/Demo@2026; Admin: syedhanif@espotg.com/OneBus@2026; Operator: operator@onebus.tn.gov.in/Operator@2026; Safety: safety@onebus.tn.gov.in/Safety@2026.",
+  "seed_data_creation": "Test suite creates throwaway TEST_* passengers (register) and ephemeral seat-holds / bookings on existing seeded trips; refunds advanced to completion. No persistent demo data mutated except incrementing audit/notifications.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend is solid; focus retest on (1) TripDetails sticky-footer click reaches /checkout without hitting /safety (click top-left corner of the Continue button or verify after z-index fix), (2) admin/operator/safety login lands on their respective portal pages with correct nav. backend_test.py is pytest/xdist-safe (loadscope). Note the payment API returns `{payment, booking, idempotent_replay}` NOT top-level booking_id — new tests should mirror that.",
+  "rca of the issue": "Sticky footer at TripDetails.jsx line 127: `<div className='fixed bottom-16 w-full max-w-md glass border-t ...'>` is missing a z-index. AppShell bottom nav at AppShell.jsx line 61 is `fixed bottom-0 z-40`. Measured bounding boxes on 390x844 viewport: to-passengers-btn=(263,829,110,44), nav-safety=(313,785,78,59) — they overlap at x∈[313,373], y∈[829,844]. Nav wins stacking (z-40 vs auto) and intercepts pointer events on the right half of the Continue/Hold button, routing the user to /safety. The button also extends 29px below the viewport which further hints at a transformed ancestor turning `fixed` into something closer to absolute positioning. Mitigation: add `z-50` to the sticky footer div AND inspect AppShell's wrapping container for `transform/filter/backdrop-filter` that creates a containing block for `fixed` descendants; if present, lift the sticky footer up the tree or remove the transform."
+}

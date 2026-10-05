@@ -124,7 +124,7 @@ export default function TripDetails() {
       </div>
 
       {/* Sticky footer */}
-      <div className="fixed bottom-16 w-full max-w-md glass border-t border-border px-4 py-3 flex items-center justify-between" style={{ marginBottom: 0 }}>
+      <div className="fixed bottom-16 z-50 w-full max-w-md glass border-t border-border px-4 py-3 flex items-center justify-between">
         <div><p className="text-xs text-muted-foreground">{selected.length} seat(s)</p><p className="font-heading font-extrabold text-lg text-tnblue">{rupee(total)}</p></div>
         {step === "seats" ? (
           <Button disabled={!selected.length} onClick={() => setStep("passengers")} className="h-11 px-6" data-testid="to-passengers-btn">{t("continue")}</Button>

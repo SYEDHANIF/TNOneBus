@@ -7,9 +7,11 @@ import { AskAI } from "./AskAI";
 
 export function AppShell({ children }) {
   const { t, lang, setLang } = useI18n();
-  const { user, logout } = useAuth();
+  const { user, logout, hasRole } = useAuth();
   const [aiOpen, setAiOpen] = useState(false);
   const nav = useNavigate();
+
+  const portal = hasRole("admin") ? "/admin" : hasRole("operator") ? "/operator" : hasRole("safety_officer") ? "/safety-console" : null;
 
   const tabs = [
     { to: "/", icon: Home, key: "home", end: true },
@@ -34,6 +36,9 @@ export function AppShell({ children }) {
             </div>
           </button>
           <div className="flex items-center gap-1">
+            {portal && (
+              <button onClick={() => nav(portal)} className="text-[10px] font-bold px-2 py-1.5 rounded-lg bg-tnbluelight text-tnblue" data-testid="header-portal-btn">Portal</button>
+            )}
             <button onClick={() => setLang(lang === "en" ? "ta" : "en")} className="flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-lg hover:bg-secondary" data-testid="lang-toggle">
               <Globe className="h-4 w-4" /><span className={lang === "ta" ? "font-tamil" : ""}>{lang === "en" ? "தமிழ்" : "EN"}</span>
             </button>
@@ -46,7 +51,7 @@ export function AppShell({ children }) {
           </div>
         </header>
 
-        <main className="fade-up">{children}</main>
+        <main className="page-enter">{children}</main>
 
         {/* Floating AI */}
         <button
