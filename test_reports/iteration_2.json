@@ -1,0 +1,22 @@
+{
+  "summary": "Iteration 2 frontend-only re-test. All 3 previously flagged fixes verified via real-user (non-forced) clicks on mobile viewport (390x844). CRITICAL footer-overlap fix passes: full booking happy path (login -> search Chennai->Madurai -> trip-card -> seat -> to-passengers-btn -> fill pax -> hold-seats-btn -> Checkout -> pay-scenario=success -> pay-now-btn -> Ticket with ticket-qr + PNR) completed end-to-end using plain .click() (no force=True) and never navigated to /safety. Role-based redirect works for admin (/admin), operator (/operator), safety (/safety-console); header-portal-btn appears for admin on Home and is correctly absent for passenger. Language toggle switches Home strings to Tamil (whereToToday + popularRoutes). Payment pending -> recovery-panel + run-recovery-btn flow lands on ticket. Track page renders live-map/eta-panel/jm-sos/jm-share. Ask AI floating-ai-btn opens drawer, message sent and response rendered. Safety page loads with trusted contacts UI (Safe Journey already active in demo state so activate-sj-btn is replaced by 'Mark arrived', expected behavior).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: Trusted Contact inputs on Safety page have no data-testid (tc-name/tc-phone/tc-add-btn). Low priority — add testids to improve testability.",
+    "Minor: MyTrips tab buttons use testids `trips-tab-bookings`/`trips-tab-refunds` which is good; label text is bilingual so string-based assertions must use testids, not text."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% on all requested re-test items"},
+  "test_credentials": "Passenger demo@onebus.tn.gov.in/Demo@2026; Admin syedhanif@espotg.com/OneBus@2026; Operator operator@onebus.tn.gov.in/Operator@2026; Safety safety@onebus.tn.gov.in/Safety@2026",
+  "seed_data_creation": "None — used existing demo data. Created real bookings as the demo passenger (two happy-path PNRs: one success, one pending->recovered).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All iteration_1 regressions verified fixed. Booking footer overlap is gone — buttons receive native clicks on mobile viewport. Role redirects, header-portal-btn, bilingual Home, and recovery flow all working. Ask AI returns responses (GPT-6 Luna). No console errors during the full booking happy-path. If future tests need booking IDs, they're generated per session (uuid)."
+}
