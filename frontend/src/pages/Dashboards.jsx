@@ -1,14 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, AreaChart, Area } from "recharts";
 import { endpoints, apiError } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Loading, fmtTime, fmtDate, rupee } from "../components/common";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Bus, Clock, SatelliteDish, Ban, AlertTriangle, Globe } from "lucide-react";
+import { ArrowLeft, Bus, Clock, SatelliteDish, Ban, AlertTriangle, Globe, Sliders, RotateCcw, Save, TrendingUp } from "lucide-react";
 
-function Shell({ title, subtitle, children }) {
+function Shell({ title, subtitle, actions, children }) {
   const nav = useNavigate();
   const { logout } = useAuth();
   return (
@@ -18,7 +20,10 @@ function Shell({ title, subtitle, children }) {
           <button onClick={() => nav("/")} className="text-slate-400 hover:text-white" data-testid="portal-back"><ArrowLeft className="h-5 w-5" /></button>
           <div><p className="font-heading font-extrabold">{title}</p><p className="text-[11px] text-slate-400">{subtitle}</p></div>
         </div>
-        <Button size="sm" variant="outline" className="border-slate-700 text-slate-200 bg-transparent hover:bg-slate-800" onClick={() => { logout(); nav("/login"); }}>Sign out</Button>
+        <div className="flex items-center gap-2">
+          {actions}
+          <Button size="sm" variant="outline" className="border-slate-700 text-slate-200 bg-transparent hover:bg-slate-800" onClick={() => { logout(); nav("/login"); }}>Sign out</Button>
+        </div>
       </header>
       <div className="p-4 md:p-8 max-w-6xl mx-auto">{children}</div>
     </div>
@@ -80,14 +85,19 @@ export function OperatorPortal() {
 }
 
 export function CommandCenter() {
+  const nav = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["cc"], queryFn: () => endpoints.commandCenter().then((r) => r.data) });
   const { data: perf } = useQuery({ queryKey: ["perf"], queryFn: () => endpoints.operatorPerf().then((r) => r.data.operators) });
   const { data: forecast } = useQuery({ queryKey: ["forecast"], queryFn: () => endpoints.demandForecast().then((r) => r.data.top_corridors) });
+  const { data: trends } = useQuery({ queryKey: ["trends"], queryFn: () => endpoints.analyticsTrends().then((r) => r.data.series) });
 
   if (isLoading) return <Shell title="Government Command Center" subtitle="Statewide mobility & safety"><Loading /></Shell>;
 
+  const chartData = (trends || []).map((d) => ({ ...d, label: d.date.slice(5) }));
+
   return (
-    <Shell title="Government Command Center" subtitle="Statewide mobility · payments · safety">
+    <Shell title="Government Command Center" subtitle="Statewide mobility · payments · safety"
+      actions={<Button size="sm" className="bg-tnblue hover:bg-blue-800 h-8" onClick={() => nav("/admin/settings")} data-testid="goto-settings-btn"><Sliders className="h-3.5 w-3.5 mr-1" />Settings</Button>}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <Metric label="Active buses" value={data.active_buses} accent="text-emerald-400" />
         <Metric label="Revenue" value={rupee(data.revenue)} accent="text-gold" />
@@ -101,6 +111,19 @@ export function CommandCenter() {
         <Metric label="Support open" value={data.support_issues} />
         <Metric label="AI usage" value={data.ai_usage} />
         <Metric label="Delayed trips" value={data.delayed_trips} accent="text-amber-400" />
+      </div>
+
+      {/* Trend charts */}
+      <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4 mb-4" data-testid="trend-charts">
+        <p className="font-heading font-bold mb-1 flex items-center gap-1"><TrendingUp className="h-4 w-4 text-emerald-400" />Trends (14 days)</p>
+        <p className="text-[11px] text-slate-500 mb-3">Historical points are synthesized demo data; the latest point is live.</p>
+        <div className="grid md:grid-cols-2 gap-5">
+          <TrendChart title="Revenue (₹)" data={chartData} dataKey="revenue" color="#D97706" area />
+          <TrendChart title="Bookings" data={chartData} dataKey="bookings" color="#1E40AF" area />
+          <TrendChart title="Payment success %" data={chartData} dataKey="payment_success_rate" color="#059669" />
+          <TrendChart title="On-time %" data={chartData} dataKey="on_time_performance" color="#38bdf8" />
+          <TrendChart title="Safety incidents" data={chartData} dataKey="safety_incidents" color="#DC2626" />
+        </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-4 mb-4">
@@ -136,6 +159,107 @@ export function CommandCenter() {
       </div>
     </Shell>
   );
+}
+
+function TrendChart({ title, data, dataKey, color, area }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-slate-300 mb-1">{title}</p>
+      <ResponsiveContainer width="100%" height={140}>
+        {area ? (
+          <AreaChart data={data} margin={{ top: 4, right: 8, left: -14, bottom: 0 }}>
+            <defs><linearGradient id={`g-${dataKey}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.5} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 10 }} />
+            <YAxis tick={{ fill: "#64748b", fontSize: 10 }} />
+            <Tooltip contentStyle={{ background: "#0B0F17", border: "1px solid #1e293b", borderRadius: 8, color: "#fff", fontSize: 12 }} />
+            <Area type="monotone" dataKey={dataKey} stroke={color} fill={`url(#g-${dataKey})`} strokeWidth={2} />
+          </AreaChart>
+        ) : (
+          <LineChart data={data} margin={{ top: 4, right: 8, left: -14, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+            <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 10 }} />
+            <YAxis tick={{ fill: "#64748b", fontSize: 10 }} />
+            <Tooltip contentStyle={{ background: "#0B0F17", border: "1px solid #1e293b", borderRadius: 8, color: "#fff", fontSize: 12 }} />
+            <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={false} />
+          </LineChart>
+        )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function AdminSettings() {
+  const { data, isLoading, refetch } = useQuery({ queryKey: ["settings"], queryFn: () => endpoints.adminSettings().then((r) => r.data) });
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  React.useEffect(() => { if (data?.settings) setForm(data.settings); }, [data]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await endpoints.updateSettings({
+        seat_hold_seconds: Number(form.seat_hold_seconds),
+        refund_sla_hours: Number(form.refund_sla_hours),
+        geofence_meters: Number(form.geofence_meters),
+        unexpected_stop_minutes: Number(form.unexpected_stop_minutes),
+        score_weights: {
+          operator: Number(form.score_weights.operator),
+          punctuality: Number(form.score_weights.punctuality),
+          gps: Number(form.score_weights.gps),
+        },
+        cancellation_rules: form.cancellation_rules.map((r) => ({ hours_before: Number(r.hours_before), refund_pct: Number(r.refund_pct) })),
+      });
+      toast.success("Settings saved — applied live across the platform");
+      refetch();
+    } catch (e) { toast.error(apiError(e).message); } finally { setSaving(false); }
+  };
+  const reset = async () => { try { await endpoints.resetSettings(); toast.success("Reset to defaults"); refetch(); } catch (e) { toast.error(apiError(e).message); } };
+
+  if (isLoading || !form) return <Shell title="Admin Settings" subtitle="Live platform rules"><Loading /></Shell>;
+
+  const Field = ({ label, value, onChange, hint, testid }) => (
+    <label className="block"><span className="text-xs text-slate-400">{label}</span>
+      <Input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value)} className="bg-[#0B0F17] border-slate-700 text-white mt-1" data-testid={testid} />
+      {hint && <span className="text-[10px] text-slate-500">{hint}</span>}
+    </label>
+  );
+
+  return (
+    <Shell title="Admin Settings" subtitle="Live platform rules · audited"
+      actions={<div className="flex gap-2"><Button size="sm" variant="outline" className="border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800 h-8" onClick={reset} data-testid="reset-settings-btn"><RotateCcw className="h-3.5 w-3.5 mr-1" />Reset</Button><Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 h-8" onClick={save} disabled={saving} data-testid="save-settings-btn"><Save className="h-3.5 w-3.5 mr-1" />Save</Button></div>}>
+      <div className="grid md:grid-cols-2 gap-4 max-w-3xl">
+        <Card title="Booking">
+          <Field label="Seat-hold countdown (seconds)" value={form.seat_hold_seconds} onChange={(v) => setForm({ ...form, seat_hold_seconds: v })} hint="Applies to the next seat hold immediately" testid="set-hold-seconds" />
+        </Card>
+        <Card title="Journey Reliability Score weights">
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="Operator" value={form.score_weights.operator} onChange={(v) => setForm({ ...form, score_weights: { ...form.score_weights, operator: v } })} testid="set-w-operator" />
+            <Field label="Punctuality" value={form.score_weights.punctuality} onChange={(v) => setForm({ ...form, score_weights: { ...form.score_weights, punctuality: v } })} testid="set-w-punctuality" />
+            <Field label="GPS" value={form.score_weights.gps} onChange={(v) => setForm({ ...form, score_weights: { ...form.score_weights, gps: v } })} testid="set-w-gps" />
+          </div>
+          <p className="text-[10px] text-slate-500 mt-1">Weights are normalised automatically.</p>
+        </Card>
+        <Card title="Refund & safety thresholds">
+          <Field label="Refund SLA (hours)" value={form.refund_sla_hours} onChange={(v) => setForm({ ...form, refund_sla_hours: v })} hint="Overdue refunds auto-escalate to support" testid="set-refund-sla" />
+          <Field label="Safety geofence (meters)" value={form.geofence_meters} onChange={(v) => setForm({ ...form, geofence_meters: v })} testid="set-geofence" />
+          <Field label="Unexpected-stop review threshold (min)" value={form.unexpected_stop_minutes} onChange={(v) => setForm({ ...form, unexpected_stop_minutes: v })} testid="set-stop-min" />
+        </Card>
+        <Card title="Cancellation rules (refund %)">
+          {form.cancellation_rules.map((r, i) => (
+            <div key={i} className="grid grid-cols-2 gap-2 mb-2">
+              <Field label="Hours before dep." value={r.hours_before} onChange={(v) => setForm({ ...form, cancellation_rules: form.cancellation_rules.map((x, j) => j === i ? { ...x, hours_before: v } : x) })} testid={`set-cxl-hours-${i}`} />
+              <Field label="Refund %" value={r.refund_pct} onChange={(v) => setForm({ ...form, cancellation_rules: form.cancellation_rules.map((x, j) => j === i ? { ...x, refund_pct: v } : x) })} testid={`set-cxl-pct-${i}`} />
+            </div>
+          ))}
+        </Card>
+      </div>
+    </Shell>
+  );
+}
+
+function Card({ title, children }) {
+  return <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4"><p className="font-heading font-bold text-sm mb-3">{title}</p>{children}</div>;
 }
 
 export function SafetyConsole() {

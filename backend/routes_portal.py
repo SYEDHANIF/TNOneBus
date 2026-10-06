@@ -75,6 +75,69 @@ async def gps_status(user: dict = Depends(require_roles("operator", "admin"))):
     return {"vehicles": vehicles, "degraded_trips": offline}
 
 
+# ---------------- Admin Controls (live-applied settings) ----------------
+class SettingsBody(BaseModel):
+    seat_hold_seconds: Optional[int] = None
+    cancellation_rules: Optional[list] = None
+    score_weights: Optional[dict] = None
+    refund_sla_hours: Optional[int] = None
+    geofence_meters: Optional[int] = None
+    route_deviation_multiplier: Optional[float] = None
+    unexpected_stop_minutes: Optional[int] = None
+
+
+@router.get("/admin/settings")
+async def get_admin_settings(user: dict = Depends(require_roles("admin"))):
+    s = await svc.get_settings()
+    return {"settings": s, "defaults": svc.DEFAULT_SETTINGS}
+
+
+@router.put("/admin/settings")
+async def update_admin_settings(body: SettingsBody, request: Request, user: dict = Depends(require_roles("admin"))):
+    cid = get_correlation_id(request)
+    update = {k: v for k, v in body.model_dump().items() if v is not None}
+    if not update:
+        raise AppError("NO_CHANGES", "No settings supplied.", 400)
+    update["updated_at"] = now_iso()
+    await db.admin_settings.update_one({"id": "global"}, {"$set": update}, upsert=True)
+    await audit("ADMIN_CHANGE", actor_id=user["id"], correlation_id=cid, entity_type="admin_settings",
+                entity_id="global", metadata={"changed": list(update.keys())})
+    return {"settings": await svc.get_settings()}
+
+
+@router.post("/admin/settings/reset")
+async def reset_admin_settings(request: Request, user: dict = Depends(require_roles("admin"))):
+    cid = get_correlation_id(request)
+    doc = dict(svc.DEFAULT_SETTINGS)
+    doc["updated_at"] = now_iso()
+    await db.admin_settings.update_one({"id": "global"}, {"$set": doc}, upsert=True)
+    await audit("ADMIN_CHANGE", actor_id=user["id"], correlation_id=cid, entity_type="admin_settings",
+                entity_id="global", metadata={"event": "reset_to_defaults"})
+    return {"settings": await svc.get_settings()}
+
+
+@router.get("/analytics/trends")
+async def analytics_trends(user: dict = Depends(require_roles("admin"))):
+    daily = await db.analytics_daily.find({}, {"_id": 0}).sort("date", 1).to_list(60)
+    # Append a live "today" point computed from real data
+    pays = await db.payment_transactions.find({}, {"_id": 0, "state": 1, "amount": 1}).to_list(5000)
+    revenue_today = sum(p["amount"] for p in pays if p["state"] == "success")
+    pay_rate = round(sum(1 for p in pays if p["state"] == "success") / len(pays) * 100, 1) if pays else 0
+    on_time = await db.trips.count_documents({"delay_minutes": 0, "status": "active"})
+    total_active = await db.trips.count_documents({"status": "active"})
+    otp = round(on_time / total_active * 100, 1) if total_active else 0
+    bookings_today = await db.bookings.count_documents({})
+    incidents_today = await db.safety_incidents.count_documents({})
+    today = now_dt().date().isoformat()
+    live_point = {"date": today, "is_demo": False, "revenue": revenue_today, "bookings": bookings_today,
+                  "payment_success_rate": pay_rate, "on_time_performance": otp, "safety_incidents": incidents_today}
+    if daily and daily[-1]["date"] == today:
+        daily[-1] = live_point
+    else:
+        daily.append(live_point)
+    return {"series": daily, "note": "Historical points are synthesized demo data; the latest point is live."}
+
+
 # ---------------- Government / Admin Command Center ----------------
 @router.get("/admin/command-center")
 async def command_center(user: dict = Depends(require_roles("admin"))):

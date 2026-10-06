@@ -69,13 +69,38 @@ export default function MyTrips() {
         {tab === "refunds" && (
           (refunds || []).length === 0 ? <EmptyState title="No refunds" hint="Cancellations and payment rescues appear here." icon={IndianRupee} /> : (
             <div className="space-y-3">
-              {refunds.map((r) => (
-                <div key={r.id} className="rounded-2xl border border-border bg-card p-4" data-testid="refund-card">
-                  <div className="flex items-center justify-between"><span className="font-heading font-bold text-lg text-tnblue">{rupee(r.amount)}</span><StatusPill status={r.state} map={RF_STATES} /></div>
-                  <p className="text-xs text-muted-foreground mt-1">Reason: {r.reason} · {fmtDate(r.created_at)}</p>
-                  {r.state !== "completed" && <Button size="sm" variant="outline" className="mt-2" onClick={() => advance(r.id)} data-testid="advance-refund-btn"><RefreshCw className="h-3.5 w-3.5 mr-1" />Advance status</Button>}
-                </div>
-              ))}
+              <div className="rounded-xl bg-tnbluelight border border-tnblue/20 p-3 text-xs text-muted-foreground" data-testid="refund-assistant-note">
+                <span className="font-semibold text-tnblue">Refund Assistant</span> — we track each refund against its promised time. If one runs late, we auto-raise a support case so a human picks it up. Ask "Where is my refund?" anytime.
+              </div>
+              {refunds.map((r) => {
+                const stages = ["initiated", "processing", "completed"];
+                const idx = r.stage_index ?? stages.indexOf(r.state);
+                return (
+                  <div key={r.id} className="rounded-2xl border border-border bg-card p-4" data-testid="refund-card">
+                    <div className="flex items-center justify-between">
+                      <span className="font-heading font-bold text-lg text-tnblue">{rupee(r.amount)}</span>
+                      <div className="flex items-center gap-1.5">
+                        {r.escalated && <span className="text-[10px] font-bold bg-sosbg text-sos px-2 py-0.5 rounded-full" data-testid="refund-escalated">Escalated</span>}
+                        {r.overdue && !r.escalated && <span className="text-[10px] font-bold bg-amber-50 text-gold px-2 py-0.5 rounded-full" data-testid="refund-overdue">Overdue</span>}
+                        <StatusPill status={r.state} map={RF_STATES} />
+                      </div>
+                    </div>
+                    {/* stage progress */}
+                    <div className="flex items-center gap-1 mt-3" aria-label={`Refund stage ${r.state}`}>
+                      {stages.map((s, i) => (
+                        <React.Fragment key={s}>
+                          <div className={`h-6 px-2 rounded-full text-[10px] font-semibold flex items-center ${i <= idx ? "bg-emerald2 text-white" : "bg-secondary text-muted-foreground"}`}>{s}</div>
+                          {i < 2 && <div className={`h-0.5 flex-1 ${i < idx ? "bg-emerald2" : "bg-secondary"}`} />}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Reason: {r.reason} · Promised by {r.promised_by ? fmtDate(r.promised_by) : "—"} · {r.on_time ? "on time" : "late"}
+                    </p>
+                    {r.state !== "completed" && <Button size="sm" variant="outline" className="mt-2" onClick={() => advance(r.id)} data-testid="advance-refund-btn"><RefreshCw className="h-3.5 w-3.5 mr-1" />Advance status</Button>}
+                  </div>
+                );
+              })}
             </div>
           )
         )}

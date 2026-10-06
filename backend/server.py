@@ -59,6 +59,9 @@ async def hold_expiry_loop():
             n = await svc.expire_holds()
             if n:
                 logger.info(f"Expired {n} seat holds.")
+            esc = await svc.escalate_overdue_refunds()
+            if esc:
+                logger.info(f"Escalated {esc} overdue refunds.")
         except Exception as e:
             logger.warning(f"hold expiry loop error: {e}")
         await asyncio.sleep(30)

@@ -13,7 +13,7 @@ import SafetyPage from "@/pages/SafetyPage";
 import Profile, { Notifications } from "@/pages/Profile";
 import Demo from "@/pages/Demo";
 import ShareView from "@/pages/ShareView";
-import { OperatorPortal, CommandCenter, SafetyConsole } from "@/pages/Dashboards";
+import { OperatorPortal, CommandCenter, SafetyConsole, AdminSettings } from "@/pages/Dashboards";
 
 function P({ children, roles }) {
   return <ProtectedRoute roles={roles}>{children}</ProtectedRoute>;
@@ -42,6 +42,7 @@ function App() {
 
           <Route path="/operator" element={<P roles={["operator", "admin"]}><OperatorPortal /></P>} />
           <Route path="/admin" element={<P roles={["admin"]}><CommandCenter /></P>} />
+          <Route path="/admin/settings" element={<P roles={["admin"]}><AdminSettings /></P>} />
           <Route path="/safety-console" element={<P roles={["safety_officer", "admin"]}><SafetyConsole /></P>} />
         </Routes>
       </BrowserRouter>

@@ -5,7 +5,7 @@ import { endpoints, apiError } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { AppShell } from "../components/AppShell";
 import { SeatMap } from "../components/SeatMap";
-import { Loading, ErrorState, ScoreBadge, OperatorTag, fmtTime, fmtDate, fmtDur, rupee } from "../components/common";
+import { Loading, ErrorState, ScoreBadge, OperatorTag, BoardingSafety, fmtTime, fmtDate, fmtDur, rupee } from "../components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +21,7 @@ export default function TripDetails() {
   const [passengers, setPassengers] = useState([]);
   const [advice, setAdvice] = useState(null);
   const [holding, setHolding] = useState(false);
+  const [boardingId, setBoardingId] = useState(null);
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["trip", id], queryFn: () => endpoints.trip(id).then((r) => r.data.trip) });
 
@@ -39,7 +40,7 @@ export default function TripDetails() {
     if (passengers.some((p) => !p.name || !p.age)) return toast.error("Fill all passenger details");
     setHolding(true);
     try {
-      const r = await endpoints.createHold({ trip_id: id, seat_nos: selected, passengers });
+      const r = await endpoints.createHold({ trip_id: id, seat_nos: selected, passengers, boarding_point_id: boardingId });
       nav(`/checkout/${r.data.hold.id}`);
     } catch (e) { toast.error(apiError(e).message); refetch(); setStep("seats"); }
     finally { setHolding(false); }
@@ -81,6 +82,24 @@ export default function TripDetails() {
 
         {step === "seats" && (
           <>
+            {/* Boarding point with safety intelligence */}
+            {trip.boarding_points?.length > 0 && (
+              <div className="mt-4 rounded-xl border border-border bg-card p-3" data-testid="boarding-picker">
+                <p className="font-heading font-bold text-sm flex items-center gap-1 mb-1"><MapPin className="h-4 w-4 text-tnblue" />Boarding point <span className="text-[10px] font-normal text-muted-foreground">(safety info · demo)</span></p>
+                <div className="space-y-2 mt-2">
+                  {trip.boarding_points.map((b, i) => {
+                    const active = (boardingId || trip.boarding_points[0].id) === b.id;
+                    return (
+                      <button key={b.id} onClick={() => setBoardingId(b.id)} className={`w-full text-left rounded-lg border p-2.5 ${active ? "border-tnblue bg-tnbluelight" : "border-border"}`} data-testid={`boarding-opt-${i}`}>
+                        <div className="flex items-center justify-between"><span className="text-sm font-semibold">{b.name}</span>{active && <span className="text-[10px] font-bold text-tnblue">Selected</span>}</div>
+                        <div className="mt-1"><BoardingSafety safety={b.safety} /></div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Smart seat advisor */}
             <div className="mt-4 rounded-xl border border-gold/30 bg-amber-50 p-3">
               <p className="font-heading font-bold text-sm flex items-center gap-1 mb-2"><Wand2 className="h-4 w-4 text-gold" />{t("smartSeat")}</p>

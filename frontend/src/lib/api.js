@@ -91,6 +91,10 @@ export const endpoints = {
   demandForecast: () => api.get("/analytics/demand-forecast"),
   analyticsOverview: () => api.get("/analytics/overview"),
   audit: (action) => api.get("/audit", { params: { action } }),
+  adminSettings: () => api.get("/admin/settings"),
+  updateSettings: (body) => api.put("/admin/settings", body),
+  resetSettings: () => api.post("/admin/settings/reset"),
+  analyticsTrends: () => api.get("/analytics/trends"),
 
   demoScenarios: () => api.get("/demo/scenarios"),
   reseed: () => api.post("/demo/reseed"),

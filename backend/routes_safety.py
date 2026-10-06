@@ -166,9 +166,9 @@ async def report_anomaly(body: AnomalyBody, request: Request, user: dict = Depen
     settings = await svc.get_settings()
     # Advisory classification - never auto-label dangerous
     severity = "info"
-    if body.kind == "route_deviation" and (body.deviation_meters or 0) > settings.get("geofence_meters", 300) * 3:
+    if body.kind == "route_deviation" and (body.deviation_meters or 0) > settings.get("geofence_meters", 300) * settings.get("route_deviation_multiplier", 3):
         severity = "review"
-    if body.kind == "unexpected_stop" and (body.stop_minutes or 0) > 15:
+    if body.kind == "unexpected_stop" and (body.stop_minutes or 0) > settings.get("unexpected_stop_minutes", 15):
         severity = "review"
     coll = db.route_deviation_events if body.kind == "route_deviation" else db.unexpected_stop_events
     ev = {"id": new_id(), "user_id": user["id"], "trip_id": body.trip_id, "kind": body.kind,

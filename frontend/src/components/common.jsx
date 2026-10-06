@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2, AlertTriangle, Inbox, RefreshCw } from "lucide-react";
+import { Loader2, AlertTriangle, Inbox, RefreshCw, Lightbulb, Video, UserCheck, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const ERROR_COPY = {
@@ -85,6 +85,30 @@ export function StatusPill({ status, map = {} }) {
     <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.cls}`} data-testid={`status-${status}`}>
       {cfg.dot && <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />}{cfg.label}
     </span>
+  );
+}
+
+export function BoardingSafety({ safety, compact }) {
+  if (!safety) return null;
+  const level = safety.safety_level;
+  const color = level === "high" ? "bg-emeraldbg text-emerald2 border-emerald2/30"
+    : level === "moderate" ? "bg-amber-50 text-gold border-gold/30" : "bg-secondary text-muted-foreground border-border";
+  const items = [];
+  if (safety.well_lit) items.push(["Well-lit", Lightbulb]);
+  if (safety.cctv) items.push(["CCTV", Video]);
+  if (safety.staffed) items.push(["Staffed", UserCheck]);
+  if (safety.women_only_gate) items.push(["Women gate", ShieldCheck]);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="boarding-safety">
+      <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border ${color}`}>
+        {level === "high" ? "Safer" : level === "moderate" ? "Moderate" : "Basic"}
+      </span>
+      {items.map(([label, Icon]) => (
+        <span key={label} className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded">
+          <Icon className="h-3 w-3" />{!compact && label}
+        </span>
+      ))}
+    </div>
   );
 }
 

@@ -85,7 +85,13 @@ async def _dispatch(name: str, args: dict, user: dict) -> dict:
             return {"payment_state": (p or {}).get("state", "unknown"), "amount": (p or {}).get("amount")}
         if name == "getRefundStatus":
             r = await db.refund_transactions.find_one({"user_id": uid}, {"_id": 0}, sort=[("created_at", -1)])
-            return r or {"message": "No refund on record - cannot verify."}
+            if not r:
+                return {"message": "No refund on record - cannot verify."}
+            r = svc.refund_with_status(r)
+            return {"amount": r.get("amount"), "stage": r.get("state"), "promised_by": r.get("promised_by"),
+                    "overdue": r.get("overdue"), "on_time": r.get("on_time"), "escalated": r.get("escalated"),
+                    "note": "Escalated to support - a human is on it." if r.get("escalated") else
+                            ("Past its promised time." if r.get("overdue") else "On track within promised time.")}
         if name == "getVehicleLocation":
             tr = await svc.get_tracking(args["trip_id"])
             if tr["gps_status"] == "offline":

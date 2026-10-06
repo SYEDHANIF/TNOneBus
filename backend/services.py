@@ -7,11 +7,26 @@ from core import db, new_id, now_iso, now_dt, gen_pnr, audit, AppError, logger
 
 
 # ---------------- Settings ----------------
+DEFAULT_SETTINGS = {
+    "id": "global",
+    "seat_hold_seconds": 600,
+    "cancellation_rules": [
+        {"hours_before": 24, "refund_pct": 90}, {"hours_before": 6, "refund_pct": 50}, {"hours_before": 0, "refund_pct": 25}],
+    "score_weights": {"operator": 0.4, "punctuality": 0.35, "gps": 0.25},
+    "refund_sla_hours": 72,
+    "geofence_meters": 300,
+    "route_deviation_multiplier": 3,
+    "unexpected_stop_minutes": 15,
+}
+
+
 async def get_settings() -> dict:
     s = await db.admin_settings.find_one({"id": "global"}, {"_id": 0})
-    return s or {"seat_hold_seconds": 600, "cancellation_rules": [
-        {"hours_before": 24, "refund_pct": 90}, {"hours_before": 6, "refund_pct": 50}, {"hours_before": 0, "refund_pct": 25}],
-        "refund_sla_hours": 72, "geofence_meters": 300}
+    if not s:
+        return dict(DEFAULT_SETTINGS)
+    merged = dict(DEFAULT_SETTINGS)
+    merged.update(s)
+    return merged
 
 
 # ---------------- Search ----------------
@@ -56,13 +71,16 @@ async def get_trip(trip_id: str, with_seats: bool = True) -> dict:
 
 
 # ---------------- Journey Reliability Score ----------------
-def compute_journey_score(trip: dict) -> dict:
+def compute_journey_score(trip: dict, weights: Optional[dict] = None) -> dict:
+    w = weights or {"operator": 0.4, "punctuality": 0.35, "gps": 0.25}
+    total = (w.get("operator", 0) + w.get("punctuality", 0) + w.get("gps", 0)) or 1
+    wo, wp, wg = w.get("operator", 0) / total, w.get("punctuality", 0) / total, w.get("gps", 0) / total
     base = trip.get("reliability_score", 75)
     delay = trip.get("delay_minutes", 0)
     gps = trip.get("gps_status", "online")
     punctuality = max(0, 100 - delay * 1.5)
     gps_factor = {"online": 100, "stale": 70, "offline": 40}.get(gps, 70)
-    score = round(0.4 * base + 0.35 * punctuality + 0.25 * gps_factor)
+    score = round(wo * base + wp * punctuality + wg * gps_factor)
     score = max(0, min(100, score))
     band = "high" if score >= 80 else ("medium" if score >= 60 else "low")
     reasons = []
@@ -110,10 +128,13 @@ def smart_seat_advice(trip: dict, prefer: str = "any", women_only: bool = False)
 
 
 # ---------------- Seat Hold ----------------
-async def create_seat_hold(trip_id: str, seat_nos: List[str], user_id: str, correlation_id: str) -> dict:
+async def create_seat_hold(trip_id: str, seat_nos: List[str], user_id: str, correlation_id: str,
+                           boarding_point_id: Optional[str] = None) -> dict:
     settings = await get_settings()
     hold_seconds = settings.get("seat_hold_seconds", 600)
     trip = await get_trip(trip_id, with_seats=True)
+    bps = trip.get("boarding_points", [])
+    boarding_point = next((b for b in bps if b.get("id") == boarding_point_id), None) or (bps[0] if bps else None)
     seats = {s["seat_no"]: s for s in trip["seats"]}
     for sn in seat_nos:
         s = seats.get(sn)
@@ -141,6 +162,7 @@ async def create_seat_hold(trip_id: str, seat_nos: List[str], user_id: str, corr
     hold = {
         "id": hold_id, "trip_id": trip_id, "user_id": user_id, "seat_nos": seat_nos,
         "amount": total, "state": "active", "expires_at": expires.isoformat(),
+        "boarding_point": boarding_point,
         "correlation_id": correlation_id, "created_at": now_iso(),
     }
     await db.seat_holds.insert_one(hold)
@@ -267,7 +289,7 @@ async def _create_booking_from_hold(hold: dict, pay: dict, user_id: str, correla
         "departure": trip["departure"], "arrival": trip["arrival"],
         "seats": hold["seat_nos"], "seat_kind": trip["seat_kind"], "layout_label_en": trip["layout_label_en"],
         "passengers": passengers,
-        "boarding_point": trip["boarding_points"][0] if trip.get("boarding_points") else None,
+        "boarding_point": hold.get("boarding_point") or (trip["boarding_points"][0] if trip.get("boarding_points") else None),
         "amount": hold["amount"], "payment_id": pay["id"], "payment_state": pay["state"],
         "booking_state": "confirmed", "status": "active", "version": 1,
         "correlation_id": correlation_id, "created_at": now_iso(), "updated_at": now_iso(),
@@ -392,9 +414,14 @@ async def cancel_booking(booking_id: str, user_id: str, correlation_id: str) -> 
 
 
 async def _initiate_refund(pay: dict, user_id: str, correlation_id: str, reason: str, booking_id: Optional[str] = None) -> dict:
+    settings = await get_settings()
+    sla_hours = settings.get("refund_sla_hours", 72)
+    created = now_dt()
     refund = {
         "id": new_id(), "booking_id": booking_id, "payment_id": pay.get("id"), "user_id": user_id,
         "amount": pay.get("amount", 0), "state": "initiated", "reason": reason,
+        "sla_hours": sla_hours, "promised_by": (created + timedelta(hours=sla_hours)).isoformat(),
+        "escalated": False, "support_case_id": None,
         "correlation_id": correlation_id, "created_at": now_iso(), "updated_at": now_iso(),
     }
     await db.refund_transactions.insert_one(refund)
@@ -402,6 +429,48 @@ async def _initiate_refund(pay: dict, user_id: str, correlation_id: str, reason:
                 entity_type="refund", entity_id=refund["id"], metadata={"reason": reason, "amount": refund["amount"]})
     refund.pop("_id", None)
     return refund
+
+
+def refund_with_status(r: dict) -> dict:
+    """Attach derived on-time/overdue status for the Refund Assistant."""
+    r = dict(r)
+    overdue = False
+    if r.get("state") != "completed" and r.get("promised_by"):
+        try:
+            overdue = datetime.fromisoformat(r["promised_by"]) < now_dt()
+        except Exception:
+            overdue = False
+    stages = ["initiated", "processing", "completed"]
+    r["stage_index"] = stages.index(r["state"]) if r.get("state") in stages else 0
+    r["overdue"] = overdue
+    r["on_time"] = not overdue
+    return r
+
+
+async def escalate_overdue_refunds() -> int:
+    """Auto-raise + escalate a support case for any refund past its promised time (Refund Assistant)."""
+    now = now_iso()
+    overdue = await db.refund_transactions.find(
+        {"state": {"$in": ["initiated", "processing"]}, "escalated": {"$ne": True},
+         "promised_by": {"$lt": now}}, {"_id": 0}).to_list(200)
+    for r in overdue:
+        case = {
+            "id": new_id(), "user_id": r["user_id"], "category": "refund",
+            "subject": f"Overdue refund ₹{r.get('amount')} needs attention",
+            "description": f"Refund {r['id']} (reason: {r.get('reason')}) passed its {r.get('sla_hours')}h SLA promised by {r.get('promised_by')}.",
+            "priority": "high", "state": "escalated", "escalated": True, "auto_raised": True,
+            "refund_id": r["id"], "booking_id": r.get("booking_id"),
+            "events": [{"at": now_iso(), "event": "auto_escalated_sla_breach"}],
+            "created_at": now_iso(), "updated_at": now_iso(),
+        }
+        await db.support_cases.insert_one(case)
+        await db.refund_transactions.update_one({"id": r["id"]},
+            {"$set": {"escalated": True, "support_case_id": case["id"], "updated_at": now_iso()}})
+        await notify(r["user_id"], "refund_escalated",
+                     f"Your refund of ₹{r.get('amount')} is taking longer than promised. We've escalated it to our support team.", {"refund_id": r["id"]})
+        await audit("SUPPORT_ACTION", actor_id=r["user_id"], correlation_id=r.get("correlation_id"),
+                    entity_type="support_case", entity_id=case["id"], metadata={"event": "refund_sla_escalation", "refund_id": r["id"]})
+    return len(overdue)
 
 
 async def advance_refund(refund_id: str) -> dict:

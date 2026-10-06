@@ -71,6 +71,7 @@ class HoldBody(BaseModel):
     trip_id: str
     seat_nos: List[str]
     passengers: Optional[List[dict]] = None
+    boarding_point_id: Optional[str] = None
 
 
 @router.post("/seat-holds")
@@ -78,7 +79,7 @@ async def create_hold(body: HoldBody, request: Request, user: dict = Depends(get
     cid = get_correlation_id(request)
     if not body.seat_nos:
         raise AppError("NO_SEATS", "Please select at least one seat.", 400)
-    hold = await svc.create_seat_hold(body.trip_id, body.seat_nos, user["id"], cid)
+    hold = await svc.create_seat_hold(body.trip_id, body.seat_nos, user["id"], cid, body.boarding_point_id)
     if body.passengers:
         await db.seat_holds.update_one({"id": hold["id"]}, {"$set": {"passengers": body.passengers}})
         hold["passengers"] = body.passengers
@@ -182,7 +183,8 @@ async def cancel(body: CancelBody, request: Request, user: dict = Depends(get_cu
 @router.get("/refunds")
 async def my_refunds(user: dict = Depends(get_current_user)):
     refunds = await db.refund_transactions.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
-    return {"refunds": refunds}
+    refunds = [svc.refund_with_status(r) for r in refunds]
+    return {"refunds": refunds, "overdue": sum(1 for r in refunds if r["overdue"])}
 
 
 @router.post("/refunds/{refund_id}/advance")

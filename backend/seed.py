@@ -156,15 +156,24 @@ async def seed_all(force: bool = False):
     for (o, d) in pairs:
         dist = haversine(CITIES[o], CITIES[d])
         rid = new_id()
-        # boarding points at origin
+        # boarding points at origin (with clearly-marked demo safety attributes)
         bps = []
         for i, nm in enumerate([f"{o} Mofussil Bus Stand", f"{o} CMBT", f"{o} Koyambedu", f"{o} City Center"][: random.randint(2, 4)]):
+            well_lit = random.random() > 0.3
+            cctv = random.random() > 0.25
+            staffed = random.random() > 0.35
+            women_only_gate = random.random() > 0.6
+            pts = sum([well_lit, cctv, staffed, women_only_gate])
+            safety_level = "high" if pts >= 3 else ("moderate" if pts == 2 else "basic")
+            safety = {"well_lit": well_lit, "cctv": cctv, "staffed": staffed,
+                      "women_only_gate": women_only_gate, "safety_level": safety_level, "is_demo": True}
             bp = {"id": new_id(), "route_id": rid, "city": o, "name": nm,
                   "lat": round(CITIES[o][0] + random.uniform(-0.02, 0.02), 5),
                   "lon": round(CITIES[o][1] + random.uniform(-0.02, 0.02), 5),
-                  "sequence": i, "kind": "boarding", "status": "active", "created_at": now_iso()}
+                  "sequence": i, "kind": "boarding", "status": "active",
+                  "safety": safety, "created_at": now_iso()}
             boarding_points.append(bp)
-            bps.append({"id": bp["id"], "name": nm, "lat": bp["lat"], "lon": bp["lon"]})
+            bps.append({"id": bp["id"], "name": nm, "lat": bp["lat"], "lon": bp["lon"], "safety": safety})
         routes.append({
             "id": rid, "origin": o, "destination": d,
             "origin_coord": list(CITIES[o]), "dest_coord": list(CITIES[d]),
@@ -322,18 +331,52 @@ async def seed_all(force: bool = False):
             "created_at": now_iso(), "updated_at": now_iso(), "events": [],
         })
     for _ in range(4):
+        created = now_dt() - timedelta(hours=random.randint(2, 120))
+        sla = 72
+        state = random.choice(["initiated", "processing", "completed"])
+        promised = created + timedelta(hours=sla)
+        overdue = state != "completed" and promised < now_dt()
         await db.refund_transactions.insert_one({
             "id": new_id(), "booking_id": new_id(), "user_id": demo_user["id"],
-            "amount": round(random.uniform(200, 900), 0), "state": random.choice(["initiated", "processing", "completed"]),
-            "reason": "cancellation", "created_at": now_iso(), "updated_at": now_iso(),
+            "amount": round(random.uniform(200, 900), 0), "state": state,
+            "reason": "cancellation", "sla_hours": sla, "promised_by": promised.isoformat(),
+            "escalated": False, "support_case_id": None,
+            "created_at": created.isoformat(), "updated_at": now_iso(),
         })
+    # one deliberately-overdue refund to showcase the Refund Assistant auto-escalation
+    od_created = now_dt() - timedelta(hours=120)
+    await db.refund_transactions.insert_one({
+        "id": new_id(), "booking_id": new_id(), "user_id": demo_user["id"],
+        "amount": 780, "state": "processing", "reason": "payment_success_booking_failed",
+        "sla_hours": 72, "promised_by": (od_created + timedelta(hours=72)).isoformat(),
+        "escalated": False, "support_case_id": None,
+        "created_at": od_created.isoformat(), "updated_at": now_iso(),
+    })
+
+    # ---- Analytics history (synthesized, clearly demo-labelled time-series) ----
+    daily = []
+    for d in range(13, -1, -1):
+        day = (now_dt() - timedelta(days=d)).date().isoformat()
+        base_bookings = random.randint(180, 420) + (14 - d) * 6
+        pay_success = round(random.uniform(88, 98), 1)
+        otp = round(random.uniform(72, 95), 1)
+        daily.append({
+            "id": new_id(), "date": day, "is_demo": True,
+            "revenue": round(base_bookings * random.uniform(380, 620)),
+            "bookings": base_bookings,
+            "payment_success_rate": pay_success,
+            "on_time_performance": otp,
+            "safety_incidents": random.randint(0, 4),
+        })
+    await db.analytics_daily.insert_many(daily)
 
     # admin settings
     await db.admin_settings.update_one({"id": "global"}, {"$set": {
         "id": "global", "seat_hold_seconds": 600, "cancellation_rules": [
             {"hours_before": 24, "refund_pct": 90}, {"hours_before": 6, "refund_pct": 50}, {"hours_before": 0, "refund_pct": 25},
-        ], "score_weights": {"punctuality": 0.4, "ratings": 0.3, "cancellations": 0.2, "gps": 0.1},
-        "refund_sla_hours": 72, "geofence_meters": 300, "updated_at": now_iso(),
+        ], "score_weights": {"operator": 0.4, "punctuality": 0.35, "gps": 0.25},
+        "refund_sla_hours": 72, "geofence_meters": 300, "route_deviation_multiplier": 3,
+        "unexpected_stop_minutes": 15, "updated_at": now_iso(),
     }}, upsert=True)
 
     logger.info(f"Seed complete: {len(operators)} operators, {len(routes)} routes, {len(trips)} trips.")

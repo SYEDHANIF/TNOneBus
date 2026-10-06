@@ -5,7 +5,7 @@ import { endpoints, apiError } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { AppShell } from "../components/AppShell";
 import { LiveMap } from "../components/LiveMap";
-import { Loading, EmptyState, ErrorState, fmtTime, ERROR_COPY } from "../components/common";
+import { Loading, EmptyState, ErrorState, BoardingSafety, fmtTime, ERROR_COPY } from "../components/common";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Radar, Gauge, Clock, Navigation2, Shield, Share2, Siren, Sparkles, MapPin, Play, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -103,7 +103,8 @@ function TrackInner({ tripId }) {
             <div className="rounded-xl border border-border bg-card p-3" data-testid="boarding-nav">
               <p className="text-xs font-bold flex items-center gap-1 mb-1"><MapPin className="h-3.5 w-3.5 text-gold" />Boarding navigation</p>
               <p className="text-sm font-semibold">{tracking.boarding_points[0].name}</p>
-              <p className="text-[11px] text-muted-foreground">Geofence arrival alerts active · walk directions shown on arrival</p>
+              {tracking.boarding_points[0].safety && <div className="mt-1"><BoardingSafety safety={tracking.boarding_points[0].safety} /></div>}
+              <p className="text-[11px] text-muted-foreground mt-1">Geofence arrival alerts active · walk directions shown on arrival</p>
             </div>
           )}
 

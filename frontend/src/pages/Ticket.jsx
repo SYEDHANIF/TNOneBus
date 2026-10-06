@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { endpoints, apiError } from "../lib/api";
 import { AppShell } from "../components/AppShell";
-import { Loading, ErrorState, fmtTime, fmtDate, rupee } from "../components/common";
+import { Loading, ErrorState, BoardingSafety, fmtTime, fmtDate, rupee } from "../components/common";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { CheckCircle2, MapPin, Radar, Share2, Download, Armchair } from "lucide-react";
@@ -62,6 +62,7 @@ export default function Ticket() {
             <div className="text-xs space-y-1.5 flex-1">
               <Row icon={Armchair} label="Seats" value={booking.seats.join(", ")} />
               <Row icon={MapPin} label="Boarding" value={booking.boarding_point?.name || "—"} />
+              {booking.boarding_point?.safety && <div className="pt-0.5"><BoardingSafety safety={booking.boarding_point.safety} compact /></div>}
               <div className="pt-1 border-t border-border"><p className="text-muted-foreground">Fare paid</p><p className="font-heading font-extrabold text-lg text-tnblue">{rupee(booking.amount)}</p></div>
             </div>
           </div>
