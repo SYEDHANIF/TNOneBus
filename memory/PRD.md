@@ -27,6 +27,13 @@ Unified search+normalization, AI journey search (EN/TA/Tanglish), journey reliab
 - ✅ Testing: backend 45/45 automated pass; frontend happy-paths verified (iteration_2 100%).
 - ✅ Validation: backend + frontend end-to-end verified by testing agent (iterations 1 & 2).
 
+## Implemented — iteration 3 (2026-06): Refund Assistant · Boarding Safety · Admin Controls · Richer Analytics
+- ✅ **Refund Assistant:** refunds carry SLA `promised_by`; tracker shows stages + overdue/escalated badges; AI `getRefundStatus` returns real stage/on-time; background loop auto-raises + escalates a high-priority support case on SLA breach (verified).
+- ✅ **Boarding Safety Intelligence:** per-boarding-point demo safety attributes (well_lit/cctv/staffed/women_only_gate/safety_level) shown on trip details, ticket, live boarding; passenger picks a boarding point (`boarding_point_id` on hold → booking). Advisory tone, never "dangerous".
+- ✅ **Admin Controls:** `/admin/settings` for seat-hold seconds, journey-score weights, cancellation rules, refund SLA, geofence + unexpected-stop thresholds — applied live (weight change shifts score; hold change affects next hold), audited, with reset-to-defaults. RBAC admin-only.
+- ✅ **Richer Analytics:** Command Center trend charts (revenue, bookings, payment success, on-time, safety incidents) from 14-day synthesized demo history + live latest point (recharts).
+- ✅ Tested: backend 11/11 new tests pass; frontend 100% (fixed a missing `MapPin` import in TripDetails).
+
 ## Prioritized Backlog (remaining depth — spec Phases 5–8)
 - **P1:** Full five payment/booking-mismatch matrix UI (duplicate/client-timeout edge flows), refund SLA escalation + refund assistant chat, cancellation-rule admin configurability UI.
 - **P1:** Boarding Safety Intelligence, AI Safety Assistant deep flows, trusted-arrival push, geofence tuning UI.

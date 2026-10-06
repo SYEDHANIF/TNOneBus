@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 3 — 4 additive features (Refund Assistant, Boarding Safety, Admin Controls, Richer Analytics) tested end-to-end. Backend: 11/11 new tests PASS (pytest). Frontend: all requested testids present and flows work after one import fix. Found + fixed one critical frontend regression: TripDetails.jsx used <MapPin/> without importing it from lucide-react, which crashed the entire TripDetails route (ReferenceError: MapPin is not defined) — this had completely broken the boarding picker UI (and seat selection via trip-card click). After adding MapPin to the import line, the boarding picker renders 4 boarding options with 4 BoardingSafety badges, selecting an option marks it 'Selected', admin settings page renders all 11 configured testids (set-hold-seconds, set-w-operator/punctuality/gps, set-refund-sla, set-geofence, set-stop-min, set-cxl-hours-0/pct-0, save-settings-btn, reset-settings-btn), save shows toast 'applied live' and reset restores seat_hold_seconds to 600. Command Center /admin shows trend-charts section with 6 chart SVGs. Backend: refunds carry stage_index/promised_by/overdue/on_time/escalated, overdue refund auto-escalates (support case auto_raised=true, state=escalated, priority=high, subject starts with 'Overdue refund'), AI 'where is my refund?' returns a concrete stage-aware reply via getRefundStatus tool, boarding-points include safety{safety_level, well_lit, cctv, staffed, women_only_gate}, seat-hold with boarding_point_id persists to the ticket's boarding_point, admin settings GET/PUT/reset work (passenger gets 403 on all three), score_weights + seat_hold_seconds apply live (verified hold expiry ≈420s after setting), /analytics/trends returns 14+ points with correct schema and last point is_demo=false. Note: `title` of auto-raised support cases is stored under field name `subject` (not `title`) — test adapted; frontend/AI consumers should be aware.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/v1/support", "issue": "Auto-raised refund escalation case uses `subject` field instead of `title` as mentioned in review request wording. Not a bug, just naming to confirm with product."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TripDetails", "issue": "ReferenceError: MapPin is not defined — MapPin icon used in Boarding point header but not imported from lucide-react. Crashed entire TripDetails route (Emergent runtime-error overlay). FIXED by adding MapPin to the lucide-react import.", "selector": "/app/frontend/src/pages/TripDetails.jsx:13", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration3.py",
+    "/app/test_reports/pytest/iteration3.xml"
+  ],
+  "action_items": [
+    "Review the one applied frontend fix (added MapPin to lucide-react import in TripDetails.jsx). Everything else is passing."
+  ],
+  "critical_code_review_comments": [
+    "TripDetails.jsx was missing a lucide-react icon import for MapPin — ensure E1's lint/CI step catches undefined JSX identifiers; this crashed a core booking screen in production preview.",
+    "Dashboards.jsx is now ~298 lines combining AdminHome, CommandCenter, AdminSettings, OperatorHome, SafetyConsole — approaching the maintainability threshold. Consider splitting into separate files per role portal.",
+    "AdminSettings page `Field` component is defined inside the parent function (reassigned every render) — minor perf/UX issue (input remount can lose focus on fast typing). Move Field out of AdminSettings or memoize.",
+    "Admin settings normalisation note says 'Weights are normalised automatically' but PUT accepts raw weights without server-side normalisation visible in /admin/settings — if normalisation happens in compute_journey_score it's fine, else user can save sum ≠ 1."
+  ],
+  "updated_files": [
+    "/app/frontend/src/pages/TripDetails.jsx",
+    "/app/backend/tests/test_iteration3.py"
+  ],
+  "success_rate": {"backend": "100% (11/11 new tests pass)", "frontend": "100% after MapPin fix"},
+  "test_credentials": "Passenger demo@onebus.tn.gov.in/Demo@2026; Admin syedhanif@espotg.com/OneBus@2026; Operator operator@onebus.tn.gov.in/Operator@2026; Safety safety@onebus.tn.gov.in/Safety@2026",
+  "seed_data_creation": "None — relied on existing seed. Created one booking via the boarding_point_id path to verify ticket persistence; left admin settings reset to defaults at end.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 3 fully passing. The only fix applied was: add `MapPin` to the lucide-react named imports in /app/frontend/src/pages/TripDetails.jsx (line 13). Backend test suite is at /app/backend/tests/test_iteration3.py — reuse for regression. If running backend tests from env where REACT_APP_BACKEND_URL isn't exported in the shell, the test file now auto-reads it from /app/frontend/.env. Overdue-refund auto-escalation already fired; support `cases` array contains an auto_raised=true record with subject starting 'Overdue refund'.",
+  "rca of the issue": "Frontend TripDetails crash — RCA: new boarding-picker UI block in TripDetails.jsx uses the <MapPin/> icon in the 'Boarding point' header, but line 13's lucide-react import was not updated to include MapPin. React threw 'ReferenceError: MapPin is not defined' at render, which bubbled up as an uncaught error and showed the Emergent runtime-error overlay instead of the trip page. Repro: login as any passenger → /search?origin=Chennai&destination=Madurai → click any trip-card → overlay appears, boarding picker never renders. Mitigation applied: added `MapPin` to the existing lucide-react named import list (one-line change). Verified post-fix: boarding-picker renders, 4 boarding-opt-* nodes, 4 boarding-safety badges, selection toggles 'Selected' label."
+}

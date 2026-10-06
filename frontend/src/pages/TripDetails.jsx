@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Sparkles, Snowflake, Wifi, BatteryCharging, Droplet, ShieldCheck, Info, ArrowLeft, Wand2 } from "lucide-react";
+import { Sparkles, Snowflake, Wifi, BatteryCharging, Droplet, ShieldCheck, Info, ArrowLeft, Wand2, MapPin } from "lucide-react";
 
 export default function TripDetails() {
   const { id } = useParams();
