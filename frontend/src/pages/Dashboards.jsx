@@ -58,6 +58,7 @@ export function OperatorPortal() {
         <Metric label="Bookings" value={dash?.total_bookings ?? "—"} />
       </div>
 
+      <OperatorBoardingSafetyCard />
       <p className="font-heading font-bold mb-2">Trips</p>
       {isLoading ? <Loading /> : (
         <div className="space-y-2">
@@ -86,10 +87,12 @@ export function OperatorPortal() {
 
 export function CommandCenter() {
   const nav = useNavigate();
+  const [days, setDays] = useState(14);
+  const [opType, setOpType] = useState("");
   const { data, isLoading } = useQuery({ queryKey: ["cc"], queryFn: () => endpoints.commandCenter().then((r) => r.data) });
   const { data: perf } = useQuery({ queryKey: ["perf"], queryFn: () => endpoints.operatorPerf().then((r) => r.data.operators) });
   const { data: forecast } = useQuery({ queryKey: ["forecast"], queryFn: () => endpoints.demandForecast().then((r) => r.data.top_corridors) });
-  const { data: trends } = useQuery({ queryKey: ["trends"], queryFn: () => endpoints.analyticsTrends().then((r) => r.data.series) });
+  const { data: trends } = useQuery({ queryKey: ["trends", days], queryFn: () => endpoints.analyticsTrends(days).then((r) => r.data.series) });
 
   if (isLoading) return <Shell title="Government Command Center" subtitle="Statewide mobility & safety"><Loading /></Shell>;
 
@@ -115,7 +118,12 @@ export function CommandCenter() {
 
       {/* Trend charts */}
       <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4 mb-4" data-testid="trend-charts">
-        <p className="font-heading font-bold mb-1 flex items-center gap-1"><TrendingUp className="h-4 w-4 text-emerald-400" />Trends (14 days)</p>
+        <div className="flex items-center justify-between mb-1">
+          <p className="font-heading font-bold flex items-center gap-1"><TrendingUp className="h-4 w-4 text-emerald-400" />Trends</p>
+          <div className="flex gap-1" data-testid="trend-range">
+            {[7, 14, 30].map((n) => (<button key={n} onClick={() => setDays(n)} className={`text-[11px] px-2 py-0.5 rounded-full ${days === n ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-300"}`} data-testid={`range-${n}`}>{n}d</button>))}
+          </div>
+        </div>
         <p className="text-[11px] text-slate-500 mb-3">Historical points are synthesized demo data; the latest point is live.</p>
         <div className="grid md:grid-cols-2 gap-5">
           <TrendChart title="Revenue (₹)" data={chartData} dataKey="revenue" color="#D97706" area />
@@ -125,6 +133,8 @@ export function CommandCenter() {
           <TrendChart title="Safety incidents" data={chartData} dataKey="safety_incidents" color="#DC2626" />
         </div>
       </div>
+
+      <div className="mb-4"><SafetyForecastCard /></div>
 
       <div className="grid md:grid-cols-2 gap-4 mb-4">
         <div className="rounded-2xl bg-[#151C2C] border border-red-900/40 p-4">
@@ -147,9 +157,16 @@ export function CommandCenter() {
       </div>
 
       <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4">
-        <p className="font-heading font-bold mb-3">Operator performance</p>
+        <div className="flex items-center justify-between mb-3">
+          <p className="font-heading font-bold">Operator performance</p>
+          <div className="flex gap-1" data-testid="op-type-filter">
+            {[["", "All"], ["government", "Govt"], ["private", "Private"]].map(([v, l]) => (
+              <button key={v} onClick={() => setOpType(v)} className={`text-[11px] px-2 py-0.5 rounded-full ${opType === v ? "bg-tnblue text-white" : "bg-slate-700 text-slate-300"}`} data-testid={`optype-${v || "all"}`}>{l}</button>
+            ))}
+          </div>
+        </div>
         <div className="space-y-1.5">
-          {(perf || []).map((o) => (
+          {(perf || []).filter((o) => !opType || o.type === opType).map((o) => (
             <div key={o.code} className="flex items-center justify-between text-sm py-1 border-b border-slate-800 last:border-0" data-testid="perf-row">
               <span className="flex items-center gap-2"><span className="font-semibold">{o.operator}</span><span className={`text-[10px] px-1.5 py-0.5 rounded ${o.type === "government" ? "bg-tnblue/30 text-blue-200" : "bg-slate-700 text-slate-300"}`}>{o.type}{o.is_synthetic_demo ? " · demo" : ""}</span></span>
               <span className="flex items-center gap-3 text-slate-400"><span>★ {o.rating}</span><span>{o.trips} trips</span><span className="text-emerald-400 font-semibold">{o.on_time_pct}%</span></span>
@@ -254,12 +271,89 @@ export function AdminSettings() {
           ))}
         </Card>
       </div>
+      <div className="max-w-3xl mt-4"><BoardingSafetyApprovals /></div>
     </Shell>
   );
 }
 
 function Card({ title, children }) {
   return <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4"><p className="font-heading font-bold text-sm mb-3">{title}</p>{children}</div>;
+}
+
+function SafetyForecastCard() {
+  const { data } = useQuery({ queryKey: ["safety-forecast"], queryFn: () => endpoints.safetyForecast().then((r) => r.data) });
+  const band = { elevated: "bg-red-500/20 text-red-300", watch: "bg-amber-500/20 text-amber-300", normal: "bg-slate-700 text-slate-300" };
+  return (
+    <div className="rounded-2xl bg-[#151C2C] border border-amber-900/40 p-4" data-testid="safety-forecast-card">
+      <p className="font-heading font-bold mb-1 flex items-center gap-1 text-amber-300"><TrendingUp className="h-4 w-4" />Safety Forecast (advisory)</p>
+      <p className="text-[11px] text-slate-500 mb-3">Corridor risk from accumulated incident history — guidance, not an alarm.</p>
+      <div className="space-y-1.5">
+        {(data?.forecast || []).map((f, i) => (
+          <div key={i} className="flex items-center justify-between text-sm py-1 border-b border-slate-800 last:border-0" data-testid="forecast-row">
+            <span className="text-slate-300">{f.corridor}</span>
+            <span className="flex items-center gap-2">
+              <span className="text-slate-400 text-xs">{f.incidents} inc · {f.recent_72h} recent</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full ${band[f.band]}`}>{f.band}{f.trend === "rising" ? " ↑" : ""}</span>
+            </span>
+          </div>
+        ))}
+        {(data?.forecast || []).length === 0 && <p className="text-slate-400 text-sm">No incident history yet.</p>}
+      </div>
+    </div>
+  );
+}
+
+function OperatorBoardingSafetyCard() {
+  const { data } = useQuery({ queryKey: ["op-bps"], queryFn: () => endpoints.operatorBoardingPoints().then((r) => r.data.boarding_points) });
+  const [bp, setBp] = useState("");
+  const [attrs, setAttrs] = useState({ well_lit: false, cctv: false, staffed: false, women_only_gate: false });
+  const toggle = (k) => setAttrs({ ...attrs, [k]: !attrs[k] });
+  const submit = async () => {
+    if (!bp) return toast.error("Pick a boarding point");
+    try { await endpoints.submitBoardingSafety({ boarding_point_id: bp, ...attrs }); toast.success("Submitted for admin approval"); setAttrs({ well_lit: false, cctv: false, staffed: false, women_only_gate: false }); }
+    catch (e) { toast.error(apiError(e).message); }
+  };
+  return (
+    <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4 mb-4" data-testid="op-boarding-safety">
+      <p className="font-heading font-bold mb-2">Submit boarding-point safety</p>
+      <select value={bp} onChange={(e) => setBp(e.target.value)} className="w-full h-9 rounded-md bg-[#0B0F17] border border-slate-700 text-white text-sm px-2 mb-2" data-testid="op-bp-select">
+        <option value="">Select boarding point…</option>
+        {(data || []).slice(0, 120).map((b) => <option key={b.id} value={b.id}>{b.city} · {b.name}</option>)}
+      </select>
+      <div className="flex flex-wrap gap-2 mb-2">
+        {[["well_lit", "Well-lit"], ["cctv", "CCTV"], ["staffed", "Staffed"], ["women_only_gate", "Women gate"]].map(([k, l]) => (
+          <button key={k} onClick={() => toggle(k)} className={`text-xs px-2.5 py-1 rounded-full border ${attrs[k] ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-700 text-slate-300"}`} data-testid={`op-attr-${k}`}>{l}</button>
+        ))}
+      </div>
+      <Button size="sm" className="bg-tnblue hover:bg-blue-800 h-8" onClick={submit} data-testid="op-submit-safety">Submit for approval</Button>
+    </div>
+  );
+}
+
+function BoardingSafetyApprovals() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["bp-pending"], queryFn: () => endpoints.pendingBoardingSafety().then((r) => r.data.submissions) });
+  const act = async (id, approve) => {
+    try { approve ? await endpoints.approveBoardingSafety(id) : await endpoints.rejectBoardingSafety(id); toast.success(approve ? "Approved & applied live" : "Rejected"); qc.invalidateQueries({ queryKey: ["bp-pending"] }); }
+    catch (e) { toast.error(apiError(e).message); }
+  };
+  return (
+    <div className="rounded-2xl bg-[#151C2C] border border-slate-800 p-4" data-testid="bp-approvals">
+      <p className="font-heading font-bold text-sm mb-3">Boarding-safety approvals (operator submissions)</p>
+      <div className="space-y-2">
+        {(data || []).map((s) => (
+          <div key={s.id} className="flex items-center justify-between text-sm border-b border-slate-800 pb-2 last:border-0" data-testid="bp-approval-row">
+            <div><p className="font-semibold">{s.boarding_point_name}</p><p className="text-[11px] text-slate-400">level {s.safety.safety_level} · by {s.submitted_role}</p></div>
+            <div className="flex gap-1">
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 h-7" onClick={() => act(s.id, true)} data-testid="bp-approve-btn">Approve</Button>
+              <Button size="sm" variant="outline" className="border-slate-700 bg-transparent text-slate-300 h-7" onClick={() => act(s.id, false)} data-testid="bp-reject-btn">Reject</Button>
+            </div>
+          </div>
+        ))}
+        {(data || []).length === 0 && <p className="text-slate-400 text-sm">No pending submissions.</p>}
+      </div>
+    </div>
+  );
 }
 
 export function SafetyConsole() {
@@ -272,6 +366,7 @@ export function SafetyConsole() {
 
   return (
     <Shell title="Safety Operations Console" subtitle="SOS · silent alerts · anomalies">
+      <div className="mb-4"><SafetyForecastCard /></div>
       {isLoading ? <Loading /> : (
         <div className="space-y-2">
           {(data || []).map((inc) => (

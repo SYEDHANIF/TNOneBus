@@ -95,8 +95,16 @@ export default function MyTrips() {
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground mt-2">
+                      {r.refund_type === "partial" && <span className="font-semibold text-gold mr-1">Partial</span>}
                       Reason: {r.reason} · Promised by {r.promised_by ? fmtDate(r.promised_by) : "—"} · {r.on_time ? "on time" : "late"}
                     </p>
+                    {(r.breakdown || []).length > 0 && (
+                      <div className="mt-2 rounded-lg bg-secondary/60 p-2 space-y-0.5" data-testid="refund-breakdown">
+                        {r.breakdown.map((b, i) => (
+                          <div key={i} className="flex justify-between text-[11px]"><span className="text-muted-foreground">{b.label}</span><span className={b.amount < 0 ? "text-sos" : "font-semibold"}>{rupee(b.amount)}</span></div>
+                        ))}
+                      </div>
+                    )}
                     {r.state !== "completed" && <Button size="sm" variant="outline" className="mt-2" onClick={() => advance(r.id)} data-testid="advance-refund-btn"><RefreshCw className="h-3.5 w-3.5 mr-1" />Advance status</Button>}
                   </div>
                 );

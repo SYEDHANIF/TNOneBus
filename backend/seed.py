@@ -322,14 +322,26 @@ async def seed_all(force: bool = False):
             "created_at": now_iso(), "updated_at": now_iso(), "events": [],
         })
 
-    # safety incidents (historical, low rate) + refunds
-    for _ in range(3):
+    # safety incidents (historical, low rate, tied to specific routes for forecasting) + refunds
+    incident_trips = random.sample(trips, min(60, len(trips)))
+    for idx, tr in enumerate(incident_trips):
+        days_ago = random.choices([0, 1, 2, 4, 7, 12, 20], weights=[5, 5, 4, 3, 3, 2, 2])[0]
+        created = now_dt() - timedelta(days=days_ago, hours=random.randint(0, 23))
         await db.safety_incidents.insert_one({
-            "id": new_id(), "user_id": demo_user["id"], "type": random.choice(["sos", "silent_alert", "route_deviation"]),
-            "severity": random.choice(["high", "medium"]), "state": random.choice(["acknowledged", "resolved", "open"]),
-            "trip_id": random.choice(trips)["id"], "location": None, "note": "Seeded demo incident",
-            "created_at": now_iso(), "updated_at": now_iso(), "events": [],
+            "id": new_id(), "user_id": demo_user["id"], "user_name": "Priya Demo",
+            "type": random.choice(["sos", "silent_alert", "route_deviation", "unexpected_stop"]),
+            "severity": random.choice(["high", "medium", "medium", "info"]),
+            "state": random.choice(["acknowledged", "resolved", "resolved", "open"]),
+            "trip_id": tr["id"], "location": None, "note": "Seeded demo incident",
+            "created_at": created.isoformat(), "updated_at": now_iso(), "events": [],
         })
+    for _ in range(25):
+        tr = random.choice(trips)
+        kind = random.choice(["route_deviation", "unexpected_stop"])
+        coll = db.route_deviation_events if kind == "route_deviation" else db.unexpected_stop_events
+        await coll.insert_one({"id": new_id(), "user_id": demo_user["id"], "trip_id": tr["id"], "kind": kind,
+                               "severity": random.choice(["info", "review"]), "advisory": True, "state": "logged",
+                               "created_at": (now_dt() - timedelta(days=random.randint(0, 20))).isoformat()})
     for _ in range(4):
         created = now_dt() - timedelta(hours=random.randint(2, 120))
         sla = 72
@@ -355,9 +367,9 @@ async def seed_all(force: bool = False):
 
     # ---- Analytics history (synthesized, clearly demo-labelled time-series) ----
     daily = []
-    for d in range(13, -1, -1):
+    for d in range(29, -1, -1):
         day = (now_dt() - timedelta(days=d)).date().isoformat()
-        base_bookings = random.randint(180, 420) + (14 - d) * 6
+        base_bookings = random.randint(180, 420) + (30 - d) * 4
         pay_success = round(random.uniform(88, 98), 1)
         otp = round(random.uniform(72, 95), 1)
         daily.append({

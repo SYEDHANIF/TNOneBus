@@ -117,8 +117,10 @@ async def reset_admin_settings(request: Request, user: dict = Depends(require_ro
 
 
 @router.get("/analytics/trends")
-async def analytics_trends(user: dict = Depends(require_roles("admin"))):
+async def analytics_trends(user: dict = Depends(require_roles("admin")), days: int = 14):
+    days = max(7, min(30, days))
     daily = await db.analytics_daily.find({}, {"_id": 0}).sort("date", 1).to_list(60)
+    daily = daily[-days:]
     # Append a live "today" point computed from real data
     pays = await db.payment_transactions.find({}, {"_id": 0, "state": 1, "amount": 1}).to_list(5000)
     revenue_today = sum(p["amount"] for p in pays if p["state"] == "success")
@@ -136,6 +138,75 @@ async def analytics_trends(user: dict = Depends(require_roles("admin"))):
     else:
         daily.append(live_point)
     return {"series": daily, "note": "Historical points are synthesized demo data; the latest point is live."}
+
+
+@router.get("/analytics/safety-forecast")
+async def safety_forecast(user: dict = Depends(require_roles("admin", "safety_officer"))):
+    return {"forecast": await svc.safety_forecast(),
+            "note": "Advisory corridor risk from accumulated incident history — guidance, not an alarm."}
+
+
+# ---------------- Operator Safety Input (operator submits, admin approves) ----------------
+@router.get("/operator/boarding-points")
+async def operator_boarding_points(user: dict = Depends(require_roles("operator", "admin"))):
+    bps = await db.boarding_points.find({}, {"_id": 0}).to_list(400)
+    return {"boarding_points": bps}
+
+
+class BoardingSafetyBody(BaseModel):
+    boarding_point_id: str
+    well_lit: bool = False
+    cctv: bool = False
+    staffed: bool = False
+    women_only_gate: bool = False
+    note: Optional[str] = None
+
+
+@router.post("/operator/boarding-safety")
+async def submit_boarding_safety(body: BoardingSafetyBody, request: Request,
+                                 user: dict = Depends(require_roles("operator", "admin"))):
+    cid = get_correlation_id(request)
+    bp = await db.boarding_points.find_one({"id": body.boarding_point_id}, {"_id": 0})
+    if not bp:
+        raise AppError("BP_NOT_FOUND", "Boarding point not found.", 404)
+    safety = {"well_lit": body.well_lit, "cctv": body.cctv, "staffed": body.staffed,
+              "women_only_gate": body.women_only_gate, "is_demo": True}
+    safety["safety_level"] = svc.compute_safety_level(safety)
+    sub = {"id": new_id(), "boarding_point_id": body.boarding_point_id, "boarding_point_name": bp.get("name"),
+           "submitted_by": user["id"], "submitted_role": user["roles"][0], "note": body.note,
+           "safety": safety, "state": "pending", "correlation_id": cid,
+           "created_at": now_iso(), "updated_at": now_iso()}
+    await db.boarding_safety_submissions.insert_one(sub)
+    await audit("ADMIN_CHANGE", actor_id=user["id"], actor_role=user["roles"][0], correlation_id=cid,
+                entity_type="boarding_safety_submission", entity_id=sub["id"], metadata={"event": "submitted", "bp": body.boarding_point_id})
+    sub.pop("_id", None)
+    return {"submission": sub}
+
+
+@router.get("/admin/boarding-safety/pending")
+async def pending_boarding_safety(user: dict = Depends(require_roles("admin"))):
+    subs = await db.boarding_safety_submissions.find({"state": "pending"}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return {"submissions": subs}
+
+
+@router.post("/admin/boarding-safety/{sub_id}/approve")
+async def approve_boarding_safety(sub_id: str, request: Request, user: dict = Depends(require_roles("admin"))):
+    cid = get_correlation_id(request)
+    sub = await db.boarding_safety_submissions.find_one({"id": sub_id}, {"_id": 0})
+    if not sub:
+        raise AppError("SUBMISSION_NOT_FOUND", "Submission not found.", 404)
+    await svc.apply_boarding_safety(sub["boarding_point_id"], sub["safety"])
+    await db.boarding_safety_submissions.update_one({"id": sub_id},
+        {"$set": {"state": "approved", "approved_by": user["id"], "updated_at": now_iso()}})
+    await audit("ADMIN_CHANGE", actor_id=user["id"], correlation_id=cid, entity_type="boarding_point",
+                entity_id=sub["boarding_point_id"], metadata={"event": "boarding_safety_approved", "submission": sub_id})
+    return {"ok": True, "applied": sub["safety"]}
+
+
+@router.post("/admin/boarding-safety/{sub_id}/reject")
+async def reject_boarding_safety(sub_id: str, user: dict = Depends(require_roles("admin"))):
+    await db.boarding_safety_submissions.update_one({"id": sub_id}, {"$set": {"state": "rejected", "updated_at": now_iso()}})
+    return {"ok": True}
 
 
 # ---------------- Government / Admin Command Center ----------------

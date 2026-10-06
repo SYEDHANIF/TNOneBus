@@ -404,8 +404,15 @@ async def cancel_booking(booking_id: str, user_id: str, correlation_id: str) -> 
     await db.cancellations.insert_one(cancellation)
     refund = None
     if quote["refund_amount"] > 0:
+        breakdown = [
+            {"label": "Fare paid", "amount": quote["amount_paid"]},
+            {"label": f"Cancellation fee ({100 - quote['refund_pct']}%)", "amount": -quote["cancellation_fee"]},
+            {"label": "Refund due", "amount": quote["refund_amount"]},
+        ]
+        rtype = "partial" if quote["refund_amount"] < quote["amount_paid"] else "full"
         refund = await _initiate_refund({"id": booking.get("payment_id"), "amount": quote["refund_amount"]},
-                                        user_id, correlation_id, reason="cancellation", booking_id=booking_id)
+                                        user_id, correlation_id, reason="cancellation", booking_id=booking_id,
+                                        breakdown=breakdown, refund_type=rtype)
     await notify(user_id, "booking_cancelled", f"Booking cancelled. Refund ₹{quote['refund_amount']} initiated.", {"booking_id": booking_id})
     await audit("CANCELLATION", actor_id=user_id, correlation_id=correlation_id,
                 entity_type="booking", entity_id=booking_id, metadata=quote)
@@ -413,13 +420,64 @@ async def cancel_booking(booking_id: str, user_id: str, correlation_id: str) -> 
     return {"cancellation": cancellation, "refund": refund}
 
 
-async def _initiate_refund(pay: dict, user_id: str, correlation_id: str, reason: str, booking_id: Optional[str] = None) -> dict:
+REASON_SLA_HOURS = {
+    "cancellation": 72, "payment_success_booking_failed": 24,
+    "pending_hold_expired": 24, "service_cancelled": 48,
+}
+
+
+def compute_safety_level(s: dict) -> str:
+    pts = sum([bool(s.get("well_lit")), bool(s.get("cctv")), bool(s.get("staffed")), bool(s.get("women_only_gate"))])
+    return "high" if pts >= 3 else ("moderate" if pts == 2 else "basic")
+
+
+async def apply_boarding_safety(bp_id: str, safety: dict):
+    """Propagate an approved boarding-point safety update across all embedded copies."""
+    await db.boarding_points.update_one({"id": bp_id}, {"$set": {"safety": safety}})
+    await db.routes.update_one({"boarding_points.id": bp_id}, {"$set": {"boarding_points.$.safety": safety}})
+    await db.trips.update_many({"boarding_points.id": bp_id},
+                               {"$set": {"boarding_points.$[e].safety": safety}},
+                               array_filters=[{"e.id": bp_id}])
+
+
+async def safety_forecast() -> list:
+    """Corridor-level safety risk from accumulated incident history (advisory, not an alarm)."""
+    from collections import defaultdict
+    incidents = await db.safety_incidents.find({}, {"_id": 0, "trip_id": 1, "created_at": 1, "severity": 1}).to_list(5000)
+    trip_ids = list({i.get("trip_id") for i in incidents if i.get("trip_id")})
+    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "id": 1, "origin": 1, "destination": 1}).to_list(5000)
+    tmap = {t["id"]: f'{t["origin"]} → {t["destination"]}' for t in trips}
+    cutoff = (now_dt() - timedelta(days=3)).isoformat()
+    agg = defaultdict(lambda: {"total": 0, "recent": 0, "high": 0})
+    for i in incidents:
+        c = tmap.get(i.get("trip_id"))
+        if not c:
+            continue
+        agg[c]["total"] += 1
+        if i.get("created_at", "") >= cutoff:
+            agg[c]["recent"] += 1
+        if i.get("severity") == "high":
+            agg[c]["high"] += 1
+    out = []
+    for c, v in agg.items():
+        risk = v["total"] + v["recent"] * 1.5 + v["high"] * 1.0
+        band = "elevated" if risk >= 6 else ("watch" if risk >= 3 else "normal")
+        trend = "rising" if v["recent"] > max(1, v["total"] / 3) else "stable"
+        out.append({"corridor": c, "incidents": v["total"], "recent_72h": v["recent"],
+                    "high_severity": v["high"], "risk_score": round(risk, 1), "band": band, "trend": trend})
+    out.sort(key=lambda x: -x["risk_score"])
+    return out[:10]
+
+
+async def _initiate_refund(pay: dict, user_id: str, correlation_id: str, reason: str, booking_id: Optional[str] = None,
+                           breakdown: Optional[list] = None, refund_type: str = "full") -> dict:
     settings = await get_settings()
-    sla_hours = settings.get("refund_sla_hours", 72)
+    sla_hours = REASON_SLA_HOURS.get(reason, settings.get("refund_sla_hours", 72))
     created = now_dt()
     refund = {
         "id": new_id(), "booking_id": booking_id, "payment_id": pay.get("id"), "user_id": user_id,
         "amount": pay.get("amount", 0), "state": "initiated", "reason": reason,
+        "refund_type": refund_type, "breakdown": breakdown or [],
         "sla_hours": sla_hours, "promised_by": (created + timedelta(hours=sla_hours)).isoformat(),
         "escalated": False, "support_case_id": None,
         "correlation_id": correlation_id, "created_at": now_iso(), "updated_at": now_iso(),
